@@ -142,6 +142,16 @@ html, body { height: 100%; background: var(--bg); font-family: -apple-system, 'S
 .settings-arrow { color: var(--text3); font-size: 13px; }
 .income-edit { background: none; border: none; display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; cursor: pointer; text-align: left; }
 
+/* INCOME SOURCE ITEMS */
+.source-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 0.5px solid var(--border); }
+.source-item:last-child { border-bottom: none; }
+.source-info { flex: 1; min-width: 0; }
+.source-name { font-size: 14px; font-weight: 500; }
+.source-note { font-size: 11px; color: var(--text2); margin-top: 1px; }
+.source-amt { font-size: 15px; font-weight: 600; color: var(--green); flex-shrink: 0; }
+.source-del { background: none; border: none; color: var(--text3); font-size: 20px; cursor: pointer; padding: 4px; flex-shrink: 0; line-height: 1; }
+.source-icon { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; background: var(--green-light); }
+
 /* TOAST */
 .toast { position: fixed; top: calc(env(safe-area-inset-top, 20px) + 60px); left: 50%; transform: translateX(-50%) translateY(-10px); background: #333; color: #fff; padding: 10px 20px; border-radius: 20px; font-size: 14px; font-weight: 500; z-index: 999; opacity: 0; transition: opacity 0.2s, transform 0.2s; pointer-events: none; white-space: nowrap; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -273,6 +283,13 @@ html, body { height: 100%; background: var(--bg); font-family: -apple-system, 'S
             <span class="settings-val" id="pay2-display">₱30,000</span>
           </div>
         </div>
+      </div>
+      <div class="section" style="margin-top:12px; padding-bottom:8px;">
+        <div class="section-header">
+          <div class="section-title">Other Income Sources</div>
+          <button class="section-btn" onclick="openSourceModal()">+ Add</button>
+        </div>
+        <div class="card-list" id="sources-list"></div>
       </div>
     </div>
 
@@ -409,19 +426,62 @@ html, body { height: 100%; background: var(--bg); font-family: -apple-system, 'S
   </div>
 </div>
 
+<!-- INCOME SOURCE MODAL -->
+<div class="overlay" id="source-overlay" onclick="closeSourceModal(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Add Income Source</div>
+    <div class="modal-body">
+      <div class="field">
+        <label>Source Name</label>
+        <input type="text" id="src-name" placeholder="e.g. Cash on Hand, BDO Savings" />
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Amount (₱)</label>
+          <input type="number" id="src-amount" placeholder="0" min="0" inputmode="decimal" />
+        </div>
+        <div class="field">
+          <label>Type</label>
+          <select id="src-type">
+            <option value="Cash">💵 Cash</option>
+            <option value="Bank">🏦 Bank</option>
+            <option value="E-Wallet">📱 E-Wallet</option>
+            <option value="Investment">📈 Investment</option>
+            <option value="Receivable">🤝 Receivable</option>
+            <option value="Other">📌 Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Notes (optional)</label>
+        <input type="text" id="src-note" placeholder="e.g. Emergency fund, Daily budget" />
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" onclick="closeSourceModal()">Cancel</button>
+      <button class="btn btn-save inc" onclick="saveSource()">Add Source</button>
+    </div>
+  </div>
+</div>
+
 <!-- TOAST -->
 <div class="toast" id="toast"></div>
 
 <script>
 // ─── ICONS ────────────────────────────────────────────────────────
-const ICONS = { Salary:'💰', Bonus:'🎁', Food:'🍱', Grocery:'🛒', Bills:'📋', 'Credit Card':'💳', Insurance:'🛡️', Medicine:'💊', Allowance:'👨‍👩‍👧', Pet:'🐾', Savings:'🏦', Transport:'🚗', Subscription:'📱', Other:'📌' };
-const ICON_COLORS = { Salary:'#E1F5EE', Bonus:'#FAEEDA', Food:'#FAEEDA', Grocery:'#E6F1FB', Bills:'#FCEBEB', 'Credit Card':'#FCEBEB', Insurance:'#E6F1FB', Medicine:'#FAEEDA', Allowance:'#E1F5EE', Pet:'#FAEEDA', Savings:'#E1F5EE', Transport:'#E6F1FB', Subscription:'#EDE8FC', Other:'#F2F2F7' };
+const ICONS = { Salary:'💰', Bonus:'🎁', Food:'🍱', Grocery:'🛒', Bills:'📋', 'Credit Card':'💳', Insurance:'🛡️', Medicine:'💊', Allowance:'👨‍👩‍👧', Pet:'🐾', Savings:'🏦', Transport:'🚗', Subscription:'📱', Other:'📌', Cash:'💵', Bank:'🏦', 'E-Wallet':'📱', Investment:'📈', Receivable:'🤝' };
+const ICON_COLORS = { Salary:'#E1F5EE', Bonus:'#FAEEDA', Food:'#FAEEDA', Grocery:'#E6F1FB', Bills:'#FCEBEB', 'Credit Card':'#FCEBEB', Insurance:'#E6F1FB', Medicine:'#FAEEDA', Allowance:'#E1F5EE', Pet:'#FAEEDA', Savings:'#E1F5EE', Transport:'#E6F1FB', Subscription:'#EDE8FC', Other:'#F2F2F7', Cash:'#E1F5EE', Bank:'#E6F1FB', 'E-Wallet':'#EDE8FC', Investment:'#E1F5EE', Receivable:'#FAEEDA' };
 
 // ─── STATE ────────────────────────────────────────────────────────
 const STORAGE_KEY = 'budgetApp_v2';
 let state = {
   income: { total: 60000, pay1: 30000, pay2: 30000 },
   transactions: [],
+  incomeSources: [
+    { id: 1, name: 'Cash on Hand', type: 'Cash',  amount: 0, note: 'Daily spending cash' },
+    { id: 2, name: 'Cash in Bank',  type: 'Bank',  amount: 0, note: 'Main savings account' },
+  ],
   fixedExpenses: [
     { id:1, name:'Insurance',       cat:'Insurance', amount:3000,  schedule:'27th of month' },
     { id:2, name:'Mama Allowance',  cat:'Allowance', amount:4000,  schedule:'Every Thursday (weekly)' },
@@ -480,7 +540,8 @@ function compute() {
     if (t.type === 'income') inc += t.amount;
     else { exp += t.amount; if (t.cat === 'Savings') savingsTotal += t.amount; }
   });
-  return { inc, exp, balance: inc - exp, savings: savingsTotal };
+  const otherInc = (state.incomeSources || []).reduce((s, src) => s + src.amount, 0);
+  return { inc: inc + otherInc, txnInc: inc, exp, balance: inc + otherInc - exp, savings: savingsTotal, otherInc };
 }
 
 // ─── RENDER ───────────────────────────────────────────────────────
@@ -507,6 +568,7 @@ function render() {
 
   renderTransactions();
   renderFixed();
+  renderSources();
   renderIncomeSettings();
 }
 
@@ -552,6 +614,28 @@ function renderFixed() {
       <button class="fixed-del" onclick="deleteFixed(${f.id})">×</button>
     </div>
   `).join('');
+}
+
+function renderSources() {
+  const el = document.getElementById('sources-list');
+  const sources = state.incomeSources || [];
+  if (!sources.length) { el.innerHTML = '<div class="empty">No income sources added yet.<br>Tap + Add to track cash, bank, e-wallets.</div>'; return; }
+  const total = sources.reduce((s, src) => s + src.amount, 0);
+  el.innerHTML = sources.map(src => `
+    <div class="source-item">
+      <div class="source-icon">${ICONS[src.type] || '💵'}</div>
+      <div class="source-info">
+        <div class="source-name">${src.name}</div>
+        <div class="source-note">${src.note || src.type}</div>
+      </div>
+      <div class="source-amt">${fmtFull(src.amount)}</div>
+      <button class="source-del" onclick="openSourceEdit(${src.id})" title="Edit">✏️</button>
+      <button class="source-del" onclick="deleteSource(${src.id})" title="Delete">×</button>
+    </div>
+  `).join('') + `<div class="fixed-item" style="background:var(--green-light)">
+    <div style="flex:1;font-size:13px;font-weight:600;color:var(--green-dark)">Total Other Income</div>
+    <div style="font-size:15px;font-weight:700;color:var(--green)">${fmtFull(total)}</div>
+  </div>`;
 }
 
 function renderIncomeSettings() {
@@ -674,14 +758,68 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
 }
 
+// ─── INCOME SOURCE MODAL ──────────────────────────────────────────
+let editingSourceId = null;
+function openSourceModal() {
+  editingSourceId = null;
+  document.querySelector('#source-overlay .modal-title').textContent = 'Add Income Source';
+  document.querySelector('#source-overlay .btn-save').textContent = 'Add Source';
+  document.getElementById('src-name').value = '';
+  document.getElementById('src-amount').value = '';
+  document.getElementById('src-note').value = '';
+  document.getElementById('src-type').value = 'Cash';
+  document.getElementById('source-overlay').classList.add('show');
+  setTimeout(() => document.getElementById('src-name').focus(), 350);
+}
+function openSourceEdit(id) {
+  const src = (state.incomeSources || []).find(s => s.id === id);
+  if (!src) return;
+  editingSourceId = id;
+  document.querySelector('#source-overlay .modal-title').textContent = 'Edit Income Source';
+  document.querySelector('#source-overlay .btn-save').textContent = 'Save Changes';
+  document.getElementById('src-name').value = src.name;
+  document.getElementById('src-amount').value = src.amount;
+  document.getElementById('src-note').value = src.note || '';
+  document.getElementById('src-type').value = src.type;
+  document.getElementById('source-overlay').classList.add('show');
+}
+function closeSourceModal(e) {
+  if (!e || e.target === document.getElementById('source-overlay')) {
+    document.getElementById('source-overlay').classList.remove('show');
+    editingSourceId = null;
+  }
+}
+function saveSource() {
+  const name = document.getElementById('src-name').value.trim();
+  const amount = parseFloat(document.getElementById('src-amount').value) || 0;
+  const type = document.getElementById('src-type').value;
+  const note = document.getElementById('src-note').value.trim();
+  if (!name) { document.getElementById('src-name').focus(); showToast('Enter a source name'); return; }
+  if (!state.incomeSources) state.incomeSources = [];
+  if (editingSourceId !== null) {
+    const idx = state.incomeSources.findIndex(s => s.id === editingSourceId);
+    if (idx > -1) state.incomeSources[idx] = { ...state.incomeSources[idx], name, amount, type, note };
+    showToast('✓ Income source updated');
+  } else {
+    state.incomeSources.push({ id: Date.now(), name, type, amount, note });
+    showToast('✓ Income source added');
+  }
+  save(); closeSourceModal(); render();
+}
+function deleteSource(id) {
+  state.incomeSources = (state.incomeSources || []).filter(s => s.id !== id);
+  save(); render(); showToast('Source removed');
+}
+
 // ─── KEYBOARD CLOSE ───────────────────────────────────────────────
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter') {
     if (document.getElementById('txn-overlay').classList.contains('show')) saveTransaction();
     if (document.getElementById('fixed-overlay').classList.contains('show')) saveFixed();
     if (document.getElementById('income-overlay').classList.contains('show')) saveIncome();
+    if (document.getElementById('source-overlay').classList.contains('show')) saveSource();
   }
-  if (e.key === 'Escape') { closeModal(); closeFixedModal(); closeIncomeModal(); }
+  if (e.key === 'Escape') { closeModal(); closeFixedModal(); closeIncomeModal(); closeSourceModal(); }
 });
 
 // ─── CLOCK ────────────────────────────────────────────────────────
